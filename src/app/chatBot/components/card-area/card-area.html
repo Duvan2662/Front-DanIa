@@ -1,0 +1,20 @@
+<div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+  <div
+    class="w-10 h-10 rounded-lg flex items-center justify-center mb-3"
+    [ngClass]="card.bgColor"
+  >
+    <lucide-angular
+      [name]="card.iconName"
+      class="w-5 h-5"
+      [ngClass]="card.iconColor"
+    ></lucide-angular>
+  </div>
+
+  <h3 class="font-semibold text-slate-800 mb-2">
+    {{ card.title }}
+  </h3>
+
+  <p class="text-sm text-slate-600">
+    {{ card.description }}
+  </p>
+</div>
