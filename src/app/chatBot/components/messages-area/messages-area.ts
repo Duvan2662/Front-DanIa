@@ -1,15 +1,23 @@
-import { Component } from '@angular/core';
+import { Component, ElementRef, ViewChild } from '@angular/core';
 import { LucideAngularModule } from 'lucide-angular';
 import { CardArea } from "../card-area/card-area";
 import { CardInterface } from '../../interfaces/card.interface';
+import { ChatMessage } from '../../interfaces/message.interface';
+import { ChatMessageComponent } from '../chat-message/chat-message';
+import { ChatWelcome } from "../chat-welcome/chat-welcome";
+import { TypingIndicator } from "../typing-indicator/typing-indicator";
 
 @Component({
   selector: 'app-messages-area',
-  imports: [LucideAngularModule, CardArea],
+  imports: [LucideAngularModule, ChatMessageComponent, ChatWelcome, TypingIndicator],
   templateUrl: './messages-area.html',
   styleUrl: './messages-area.css',
 })
 export class MessagesArea {
+  @ViewChild('messagesEnd') private messagesEnd!: ElementRef<HTMLDivElement>;
+  public messages = [];
+  public isTyping = false;
+  public showWelcome = true;
   public cards: CardInterface[] = [
     {
       iconName: 'file-text',
@@ -33,6 +41,26 @@ export class MessagesArea {
       description: 'Recibe casos de prueba detallados y accionables',
     },
   ];
+
+  private shouldScroll = false;
+
+  ngAfterViewChecked(): void {
+    if (this.shouldScroll) {
+      this.scrollToBottom();
+      this.shouldScroll = false;
+    }
+  }
+  private scrollToBottom() {
+    this.messagesEnd?.nativeElement.scrollIntoView({
+      behavior: 'smooth',
+      block: 'end'
+    });
+  }
+
+  triggerScroll() {
+    this.shouldScroll = true;
+  }
+
 
 
 }

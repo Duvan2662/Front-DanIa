@@ -1,0 +1,41 @@
+<div class="flex gap-3 mb-4" [ngClass]="{
+    'justify-end': message.type === 'user',
+    'justify-start': message.type === 'bot'
+  }">
+  @if (message.type === 'bot') {
+  <div class="w-8 h-8 bg-gradient-to-br from-indigo-600 to-purple-600
+             rounded-full flex items-center justify-center shadow-md">
+    <lucide-angular name="bot" class="w-5 h-5 text-white"></lucide-angular>
+  </div>
+  }
+
+  <div class="max-w-2xl" [class.order-first]="message.type === 'user'">
+    <div class="rounded-2xl px-4 py-3" [ngClass]="{
+        'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md':
+          message.type === 'user',
+        'bg-white text-slate-800 shadow-sm border border-slate-200':
+          message.type === 'bot'
+      }">
+      @if (message.file) {
+      <div class="flex items-center gap-2 mb-2 pb-2 border-b border-white/20">
+        <lucide-angular name="file-text" class="w-4 h-4"></lucide-angular>
+        <span class="text-sm font-medium">{{ message.file.name }}</span>
+      </div>
+      }
+
+      <p class="whitespace-pre-wrap text-sm md:text-base">
+        {{ message.content }}
+      </p>
+    </div>
+
+    <p class="text-xs text-slate-400 mt-1 px-2">
+      {{ message.timestamp | date:'HH:mm' }}
+    </p>
+  </div>
+
+  @if (message.type === 'user') {
+  <div class="w-8 h-8 bg-slate-300 rounded-full flex items-center justify-center">
+    <lucide-angular name="user-round" class="w-5 h-5 text-slate-600"></lucide-angular>
+  </div>
+  }
+</div>
