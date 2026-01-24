@@ -1,23 +1,30 @@
-import { Component, ElementRef, ViewChild } from '@angular/core';
+import { Component, ElementRef, inject, ViewChild } from '@angular/core';
 import { LucideAngularModule } from 'lucide-angular';
-import { CardArea } from "../card-area/card-area";
 import { CardInterface } from '../../interfaces/card.interface';
-import { ChatMessage } from '../../interfaces/message.interface';
 import { ChatMessageComponent } from '../chat-message/chat-message';
 import { ChatWelcome } from "../chat-welcome/chat-welcome";
 import { TypingIndicator } from "../typing-indicator/typing-indicator";
+import { AsyncPipe } from '@angular/common';
+import { Subscription } from 'rxjs';
+import { ChatService } from '../../services/chat.service';
 
 @Component({
   selector: 'app-messages-area',
-  imports: [LucideAngularModule, ChatMessageComponent, ChatWelcome, TypingIndicator],
+  imports: [AsyncPipe, LucideAngularModule, ChatMessageComponent, ChatWelcome, TypingIndicator],
   templateUrl: './messages-area.html',
   styleUrl: './messages-area.css',
 })
 export class MessagesArea {
   @ViewChild('messagesEnd') private messagesEnd!: ElementRef<HTMLDivElement>;
-  public messages = [];
-  public isTyping = false;
-  public showWelcome = true;
+
+
+  private chatService = inject(ChatService);
+
+  // Observables del servicio
+  public messages$ = this.chatService.messages$;
+  public isTyping$ = this.chatService.isTyping$;
+  public showWelcome$ = this.chatService.showWelcome$;
+
   public cards: CardInterface[] = [
     {
       iconName: 'file-text',
@@ -42,23 +49,35 @@ export class MessagesArea {
     },
   ];
 
-  private shouldScroll = false;
+  private subscriptions = new Subscription();
 
-  ngAfterViewChecked(): void {
-    if (this.shouldScroll) {
-      this.scrollToBottom();
-      this.shouldScroll = false;
-    }
-  }
-  private scrollToBottom() {
-    this.messagesEnd?.nativeElement.scrollIntoView({
-      behavior: 'smooth',
-      block: 'end'
-    });
+  constructor() {
+    // Suscribirse a cambios en mensajes para hacer scroll
+    this.subscriptions.add(
+      this.chatService.messages$.subscribe(() => {
+        this.scrollToBottom();
+      })
+    );
+
+    // Suscribirse a cambios en isTyping para hacer scroll
+    this.subscriptions.add(
+      this.chatService.isTyping$.subscribe(() => {
+        this.scrollToBottom();
+      })
+    );
   }
 
-  triggerScroll() {
-    this.shouldScroll = true;
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
+  }
+
+  private scrollToBottom(): void {
+    setTimeout(() => {
+      this.messagesEnd?.nativeElement.scrollIntoView({
+        behavior: 'smooth',
+        block: 'end'
+      });
+    }, 100);
   }
 
 

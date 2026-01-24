@@ -1,12 +1,12 @@
 <div class="flex-1 overflow-y-auto px-4 py-6" #scrollContainer>
-  @if (showWelcome) {
+  @if (showWelcome$ | async) {
     <app-chat-welcome [cards]="cards"></app-chat-welcome>
   }
-  @for (msg of messages; track $index) {
+  @for (msg of messages$ | async; track $index) {
     <app-chat-message [message]="msg"></app-chat-message>
   }
 
-  @if (isTyping) {
+  @if (isTyping$ | async) {
     <app-typing-indicator></app-typing-indicator>
   }
 

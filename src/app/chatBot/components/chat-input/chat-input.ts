@@ -17,6 +17,14 @@ export class ChatInput {
   message = '';
   uploadedFile?: File;
 
+  // Tipos de archivo válidos (igual que en React)
+  private readonly VALID_FILE_TYPES = [
+    'application/pdf',
+    'text/plain',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  ];
+
   onSend() {
     if (!this.message.trim() && !this.uploadedFile) return;
 
@@ -27,25 +35,38 @@ export class ChatInput {
 
     this.message = '';
     this.uploadedFile = undefined;
+    if (this.fileInput?.nativeElement) {
+      this.fileInput.nativeElement.value = '';
+    }
   }
 
   onFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
-    if (input.files?.length) {
-      this.uploadedFile = input.files[0];
+    const file = input.files?.[0];
+    if (file) {
+      // Validar tipo de archivo (como en React)
+      if (this.VALID_FILE_TYPES.includes(file.type)) {
+        this.uploadedFile = file;
+      } else {
+        alert('Por favor, sube un archivo en formato PDF, TXT o DOC');
+        // Limpiar el input si el archivo no es válido
+        input.value = '';
+      }
     }
   }
 
-  removeFile() {
+  removeFile(): void {
     this.uploadedFile = undefined;
-    this.fileInput.nativeElement.value = '';
+    if (this.fileInput?.nativeElement) {
+      this.fileInput.nativeElement.value = '';
+    }
   }
 
-  triggerFileInput() {
-    this.fileInput.nativeElement.click();
+  triggerFileInput(): void {
+    this.fileInput?.nativeElement.click();
   }
 
-  onKeyPress(event: KeyboardEvent) {
+  onKeyPress(event: KeyboardEvent): void {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       this.onSend();

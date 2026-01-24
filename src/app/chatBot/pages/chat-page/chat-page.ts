@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { Header } from "../../../shared/components/header/header";
 import { MessagesArea } from "../../components/messages-area/messages-area";
 import { ChatInput } from "../../components/chat-input/chat-input";
+import { ChatService } from '../../services/chat.service';
 
 @Component({
   selector: 'app-chat-page',
@@ -10,10 +11,19 @@ import { ChatInput } from "../../components/chat-input/chat-input";
   styleUrl: './chat-page.css',
 })
 export class ChatPage {
-  handleSend(event: { text: string; file?: File }) {
-    console.log('Mensaje enviado:', event);
-    // Aquí luego conectamos al ChatService
+
+  constructor(private chatService: ChatService) {}
+
+  handleSend(event: { text: string; file?: File }): void {
+    // Validar que haya texto o archivo
+    if (event.text.trim() === '' && !event.file) {
+      return;
+    }
+
+    // Enviar mensaje al servicio
+    this.chatService.sendMessage(event.text, event.file);
   }
-
-
 }
+
+
+
