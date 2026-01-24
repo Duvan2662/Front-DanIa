@@ -1,0 +1,6 @@
+/* Asegurar que el contenedor principal ocupe toda la altura */
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}

@@ -1,11 +1,12 @@
-import { Component, ElementRef, EventEmitter, Output, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, inject, Output, ViewChild } from '@angular/core';
 import { LucideAngularModule } from "lucide-angular";
 import { FormsModule } from '@angular/forms';
-import { CommonModule } from '@angular/common';
+import { AsyncPipe, CommonModule } from '@angular/common';
+import { ChatService } from '../../services/chat.service';
 
 @Component({
   selector: 'app-chat-input',
-  imports: [CommonModule, LucideAngularModule, FormsModule],
+  imports: [CommonModule, AsyncPipe, LucideAngularModule, FormsModule],
   templateUrl: './chat-input.html',
   styleUrl: './chat-input.css',
 })
@@ -14,6 +15,8 @@ export class ChatInput {
 
   @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
 
+  private chatService = inject(ChatService);
+  public isTyping$ = this.chatService.isTyping$;
   message = '';
   uploadedFile?: File;
 

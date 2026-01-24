@@ -1,0 +1,15 @@
+/* Asegurar que el contenedor de mensajes tenga scroll */
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0; /* Importante para que el flex funcione correctamente */
+  overflow: hidden;
+}
+
+/* El contenedor de scroll debe ocupar todo el espacio disponible */
+.flex-1.overflow-y-auto {
+  flex: 1;
+  overflow-y: auto !important;
+  overflow-x: hidden;
+}

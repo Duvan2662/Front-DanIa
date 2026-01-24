@@ -1,0 +1,11 @@
+/* Asegurar que el componente ocupe todo el ancho */
+:host {
+  display: block;
+  width: 100%;
+}
+
+/* Forzar que el textarea ocupe todo el espacio del flex-1 */
+textarea {
+  width: 100% !important;
+  box-sizing: border-box;
+}
