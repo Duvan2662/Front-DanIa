@@ -1,6 +1,33 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { BehaviorSubject, Observable, catchError, throwError } from 'rxjs';
 import { ChatMessage } from '../interfaces/message.interface';
+import { API_CONFIG } from '../../config/api.config';
+
+// Interfaces para las respuestas del backend (deben coincidir con el backend)
+interface TestCaseResponseDto {
+  success: boolean;
+  testCases: string;
+  metadata: {
+    sourceType: 'file' | 'text';
+    fileName?: string;
+    processedChunks: number;
+    modelUsed: string;
+    tokensUsed?: {
+      prompt: number;
+      completion: number;
+      total: number;
+    };
+  };
+  error?: string;
+}
+
+interface GenerateTestCasesDto {
+  textContent?: string;
+  promptTemplate?: string;
+  temperature?: number;
+  maxTokens?: number;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -15,10 +42,32 @@ export class ChatService {
   private showWelcomeSubject = new BehaviorSubject<boolean>(true);
   public showWelcome$: Observable<boolean> = this.showWelcomeSubject.asObservable();
 
-  constructor() { }
+  private readonly apiUrl = API_CONFIG.baseUrl;
+
+  constructor(private http: HttpClient) {
+    // Verificar conexión con el backend al iniciar
+    this.checkBackendHealth();
+  }
 
   /**
-   * Envía un mensaje del usuario y simula respuesta del bot
+   * Verifica que el backend esté funcionando
+   */
+  private checkBackendHealth(): void {
+    this.http.get(`${this.apiUrl}${API_CONFIG.endpoints.health}`)
+      .pipe(
+        catchError((error) => {
+          console.error('Backend no disponible:', error);
+          return throwError(() => error);
+        })
+      )
+      .subscribe({
+        next: (response) => console.log('Backend conectado:', response),
+        error: (error) => console.warn('No se pudo conectar al backend. Verifica que esté corriendo en http://localhost:3000')
+      });
+  }
+
+  /**
+   * Envía un mensaje del usuario y obtiene respuesta del backend
    */
   sendMessage(text: string, file?: File): void {
     // Ocultar bienvenida al primer mensaje
@@ -37,71 +86,144 @@ export class ChatService {
     const currentMessages = this.messagesSubject.value;
     this.messagesSubject.next([...currentMessages, userMessage]);
 
-    // Simular respuesta del bot
-    this.simulateResponse(text, file !== undefined);
+    // Llamar al backend según si hay archivo o no
+    if (file) {
+      this.generateFromFile(text, file);
+    } else {
+      this.generateFromText(text);
+    }
   }
 
   /**
-   * Simula la respuesta del bot con delay
+   * Genera casos de prueba desde texto usando el backend
    */
-  private simulateResponse(userMsg: string, hasFile: boolean): void {
+  private generateFromText(text: string): void {
     this.isTypingSubject.next(true);
 
-    setTimeout(() => {
-      let botResponse = '';
-      const fileName = hasFile ? 'documento adjunto' : '';
+    const dto: GenerateTestCasesDto = {
+      textContent: text,
+      // Valores opcionales - ajusta según tus necesidades
+      // temperature: 0.7,
+      // maxTokens: 2000,
+      // promptTemplate: 'custom-template'
+    };
 
-      if (hasFile) {
-        botResponse = `He analizado el documento "${fileName}". Basándome en los requerimientos identificados, he generado los siguientes casos de prueba:
+    console.log('Enviando al backend:', dto); // Para debug
 
-**Casos de Prueba Generados:**
-
-1. **CP-001: Validación de Login**
-   - Precondición: Usuario registrado en el sistema
-   - Pasos: Ingresar credenciales válidas y hacer clic en "Iniciar Sesión"
-   - Resultado esperado: El usuario accede al dashboard principal
-   - Prioridad: Alta
-
-2. **CP-002: Validación de campos obligatorios**
-   - Precondición: Formulario de registro abierto
-   - Pasos: Intentar enviar formulario sin completar campos requeridos
-   - Resultado esperado: Sistema muestra mensajes de error específicos
-   - Prioridad: Alta
-
-3. **CP-003: Carga de archivos**
-   - Precondición: Usuario autenticado
-   - Pasos: Seleccionar archivo dentro de los límites permitidos
-   - Resultado esperado: Archivo se carga exitosamente con confirmación visual
-   - Prioridad: Media
-
-¿Necesitas que profundice en algún caso específico o genere casos adicionales?`;
-      } else if (userMsg.toLowerCase().includes('hola') || userMsg.toLowerCase().includes('holi')) {
-        botResponse = '¡Hola! Soy DanIA, tu asistente para generar casos de prueba. Puedes compartirme un requerimiento de usuario o historia de usuario en formato PDF, TXT o DOC, y te ayudaré a crear casos de prueba detallados. ¿En qué puedo ayudarte hoy?';
-      } else if (userMsg.toLowerCase().includes('ayuda') || userMsg.toLowerCase().includes('help')) {
-        botResponse = `Puedo ayudarte de las siguientes formas:
-
-• Analizar documentos de requerimientos (PDF, TXT, DOC)
-• Generar casos de prueba basados en historias de usuario
-• Crear escenarios de prueba positivos y negativos
-• Sugerir datos de prueba relevantes
-
-Simplemente adjunta tu documento usando el ícono 📎 o descríbeme el requerimiento.`;
-      } else {
-        botResponse = `Entiendo que necesitas ayuda con: "${userMsg}". Para generar casos de prueba más precisos, te recomiendo adjuntar el documento de requerimientos usando el botón de archivo 📎.
-
-Si prefieres, también puedes describir los requerimientos aquí y trabajaremos juntos para crear los casos de prueba necesarios.`;
+    this.http.post<TestCaseResponseDto>(
+      `${this.apiUrl}${API_CONFIG.endpoints.generateText}`,
+      dto
+    ).pipe(
+      catchError(this.handleError.bind(this))
+    ).subscribe({
+      next: (response) => this.handleBackendResponse(response),
+      error: (error) => {
+        console.error('Error completo:', error);
+        console.error('Detalles del error:', error.error);
+        this.handleBackendError(error);
       }
+    });
+  }
 
-      const botMessage: ChatMessage = {
-        type: 'bot',
-        content: botResponse,
-        timestamp: new Date()
-      };
+  /**
+   * Genera casos de prueba desde archivo usando el backend
+   */
+  private generateFromFile(text: string, file: File): void {
+    this.isTypingSubject.next(true);
 
-      const currentMessages = this.messagesSubject.value;
-      this.messagesSubject.next([...currentMessages, botMessage]);
-      this.isTypingSubject.next(false);
-    }, 1500);
+    const formData = new FormData();
+    formData.append('file', file);
+
+    // Agregar campos opcionales del DTO si hay texto adicional
+    if (text && text.trim()) {
+      formData.append('textContent', text);
+    }
+
+    // Puedes agregar más parámetros si lo necesitas:
+    // formData.append('temperature', '0.7');
+    // formData.append('maxTokens', '2000');
+
+    this.http.post<TestCaseResponseDto>(
+      `${this.apiUrl}${API_CONFIG.endpoints.generateFile}`,
+      formData
+    ).pipe(
+      catchError(this.handleError.bind(this))
+    ).subscribe({
+      next: (response) => this.handleBackendResponse(response),
+      error: (error) => this.handleBackendError(error)
+    });
+  }
+
+  /**
+   * Maneja la respuesta exitosa del backend
+   */
+  private handleBackendResponse(response: TestCaseResponseDto): void {
+    this.isTypingSubject.next(false);
+
+    let botResponse = '';
+
+    if (response.success && response.testCases) {
+      botResponse = response.testCases;
+
+      // Agregar información de metadatos si está disponible
+      if (response.metadata) {
+        const tokensInfo = response.metadata.tokensUsed
+          ? ` (${response.metadata.tokensUsed.total} tokens)`
+          : '';
+        botResponse += `\n\n---\n*Procesado con ${response.metadata.modelUsed}${tokensInfo}*`;
+
+        if (response.metadata.fileName) {
+          botResponse += `\n*Archivo: ${response.metadata.fileName}*`;
+        }
+      }
+    } else {
+      botResponse = response.error || 'No se pudieron generar casos de prueba. Por favor intenta de nuevo.';
+    }
+
+    const botMessage: ChatMessage = {
+      type: 'bot',
+      content: botResponse,
+      timestamp: new Date()
+    };
+
+    const currentMessages = this.messagesSubject.value;
+    this.messagesSubject.next([...currentMessages, botMessage]);
+  }
+
+  /**
+   * Maneja errores del backend
+   */
+  private handleBackendError(error: any): void {
+    this.isTypingSubject.next(false);
+
+    let errorMessage = 'Hubo un problema al conectar con el servidor. ';
+
+    if (error.status === 0) {
+      errorMessage += 'Verifica que el backend esté corriendo en http://localhost:3000';
+    } else if (error.status === 413) {
+      errorMessage += 'El archivo es demasiado grande.';
+    } else if (error.status === 415) {
+      errorMessage += 'Formato de archivo no soportado.';
+    } else {
+      errorMessage += `Error: ${error.message || 'Desconocido'}`;
+    }
+
+    const botMessage: ChatMessage = {
+      type: 'bot',
+      content: errorMessage,
+      timestamp: new Date()
+    };
+
+    const currentMessages = this.messagesSubject.value;
+    this.messagesSubject.next([...currentMessages, botMessage]);
+  }
+
+  /**
+   * Manejo centralizado de errores HTTP
+   */
+  private handleError(error: HttpErrorResponse): Observable<never> {
+    console.error('Error en la petición HTTP:', error);
+    return throwError(() => error);
   }
 
   /**
@@ -111,5 +233,4 @@ Si prefieres, también puedes describir los requerimientos aquí y trabajaremos 
     this.messagesSubject.next([]);
     this.showWelcomeSubject.next(true);
   }
-
 }
